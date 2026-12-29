@@ -210,11 +210,11 @@ static int re_reclass(/* const */ RULE *rules, struct Categories *cats,
 }
 
 int reclass(const char *old_name, const char *old_mapset, const char *new_name,
-            RULE *rules, struct Categories *cats, const char *title)
+            RULE *rules, struct Categories *cats, const char *title, int record)
 {
     struct Reclass old = {0}, new = {0};
     struct History hist;
-    int is_reclass;
+    int is_reclass, ret;
     FILE *fd;
     char buf[GNAME_MAX + GMAPSET_MAX];
 
@@ -242,7 +242,11 @@ int reclass(const char *old_name, const char *old_mapset, const char *new_name,
                           new_name);
     }
 
-    if (Rast_put_reclass(new_name, &new) < 0)
+    if (record)
+        ret = Rast_put_reclass(new_name, &new);
+    else
+        ret = Rast_put_reclass_table(new_name, &new);
+    if (ret < 0)
         G_fatal_error(_("Cannot create reclass file of <%s>"), new_name);
 
     if (!title) {

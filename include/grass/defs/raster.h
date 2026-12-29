@@ -564,6 +564,7 @@ int Rast_is_reclass(const char *, const char *, char[GNAME_MAX],
 int Rast_is_reclassed_to(const char *, const char *, int *, char ***);
 int Rast_get_reclass(const char *, const char *, struct Reclass *);
 void Rast_free_reclass(struct Reclass *);
+int Rast_put_reclass_table(const char *, const struct Reclass *);
 int Rast_put_reclass(const char *, const struct Reclass *);
 
 /* sample.c */

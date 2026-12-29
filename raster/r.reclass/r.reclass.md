@@ -71,6 +71,17 @@ Therefore, users who wish to retain reclassified map layers must also
 save the original input raster map layers from which they were
 generated. Alternatively *r.recode* can be used.
 
+By default, *r.reclass* also records the new map in the original raster
+map, even when that map is in another mapset. This record is what makes
+*[g.remove](g.remove.md)* refuse to remove the original map and what
+*[g.rename](g.rename.md)* uses to update the reclass maps. It is a file
+which *r.reclass*, *g.remove*, and *g.rename* rewrite, so entries can be
+lost or left behind when several processes create and remove reclass maps
+of the same original map at once. The **-n** flag leaves the original map
+unchanged and is safe to use in parallel. In exchange, the original map
+can be removed or renamed without any warning, and the reclass map is
+then no longer accessible.
+
 Category values which are not explicitly reclassified to a new value by
 the user will be reclassified to NULL.
 

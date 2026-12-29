@@ -38,6 +38,7 @@ int main(int argc, char *argv[])
     struct {
         struct Option *input, *output, *title, *rules;
     } parm;
+    struct Flag *no_record;
 
     /* any interaction must run in a term window */
     G_putenv("GRASS_UI_TERM", "1");
@@ -68,6 +69,13 @@ int main(int argc, char *argv[])
     parm.title->required = NO;
     parm.title->type = TYPE_STRING;
     parm.title->description = _("Title for output raster map");
+
+    no_record = G_define_flag();
+    no_record->key = 'n';
+    no_record->label = _("Do not record the output in the input raster map");
+    no_record->description =
+        _("Leaves the input unchanged, so it can be used by several processes "
+          "at once, but it can then be removed without a warning");
 
     if (G_parser(argc, argv))
         exit(EXIT_FAILURE);
@@ -139,7 +147,7 @@ int main(int argc, char *argv[])
     }
 
     reclass(parm.input->answer, old_mapset, parm.output->answer, rules, &cats,
-            parm.title->answer);
+            parm.title->answer, !no_record->answer);
 
     exit(EXIT_SUCCESS);
 }

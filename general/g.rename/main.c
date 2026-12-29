@@ -185,10 +185,10 @@ void update_base_map(const char *old, const char *new, const char *mapset)
         }
     }
 
+    /* The base map does not know about maps made with r.reclass -n. */
     if (!found) {
-        G_fatal_error(_("Unable to find reclass information for <%s> in "
-                        "base map <%s@%s>"),
-                      xold, bname, bmapset);
+        G_free(xold);
+        return;
     }
 
     G_message(_("Updating base map <%s@%s>"), bname, bmapset);

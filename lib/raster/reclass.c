@@ -305,7 +305,11 @@ static FILE *fopen_cellhd_old(const char *name, const char *mapset)
 }
 
 /*!
-   \brief Put reclass
+   \brief Write the reclass table without changing the base map
+
+   Unlike Rast_put_reclass(), the new map is not added to the
+   cell_misc/reclassed_to file of the base map, so Rast_is_reclassed_to()
+   does not report it.
 
    \param name map name
    \param reclass pointer to Reclass structure
@@ -313,13 +317,10 @@ static FILE *fopen_cellhd_old(const char *name, const char *mapset)
    \return -1 on error
    \return 1 on success
  */
-int Rast_put_reclass(const char *name, const struct Reclass *reclass)
+int Rast_put_reclass_table(const char *name, const struct Reclass *reclass)
 {
     FILE *fd;
     long min, max;
-    int found;
-    char buf1[GPATH_MAX], buf2[GNAME_MAX], *p;
-    char *xname;
 
     switch (reclass->type) {
     case RECLASS_TABLE:
@@ -372,6 +373,31 @@ int Rast_put_reclass(const char *name, const struct Reclass *reclass)
         }
     }
     fclose(fd);
+
+    return 1;
+}
+
+/*!
+   \brief Put reclass
+
+   Writes the reclass table and adds the new map to the
+   cell_misc/reclassed_to file of the base map.
+
+   \param name map name
+   \param reclass pointer to Reclass structure
+
+   \return -1 on error
+   \return 1 on success
+ */
+int Rast_put_reclass(const char *name, const struct Reclass *reclass)
+{
+    FILE *fd;
+    int found;
+    char buf1[GPATH_MAX], buf2[GNAME_MAX], *p;
+    char *xname;
+
+    if (Rast_put_reclass_table(name, reclass) < 0)
+        return -1;
 
     strcpy(buf2, reclass->name);
     if ((p = strchr(buf2, '@')))

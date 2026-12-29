@@ -31,6 +31,14 @@ int check_reclass(const char *name, const char *mapset, int force)
         char path[GPATH_MAX];
         char *p = strchr(rname, '@');
         char *qname = G_fully_qualified_name(name, mapset);
+        int i;
+
+        for (i = 0; i < nrmaps; i++)
+            if (!G_strcasecmp(rmaps[i], qname))
+                break;
+        /* The base map does not know about maps made with r.reclass -n. */
+        if (i == nrmaps)
+            return 0;
 
         if (p)
             *p = '\0';

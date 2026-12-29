@@ -78,6 +78,17 @@ input raster map layer.  Therefore, users who wish to retain reclassified
 map layers must also save the original input raster map layers
 from which they were generated. Alternatively <em>r.recode</em> can be used.
 
+<p>By default, <em>r.reclass</em> also records the new map in the original
+raster map, even when that map is in another mapset. This record is what makes
+<em><a href="g.remove.html">g.remove</a></em> refuse to remove the original
+map and what <em><a href="g.rename.html">g.rename</a></em> uses to update the
+reclass maps. It is a file which <em>r.reclass</em>, <em>g.remove</em>, and
+<em>g.rename</em> rewrite, so entries can be lost or left behind when several
+processes create and remove reclass maps of the same original map at once.
+The <b>-n</b> flag leaves the original map unchanged and is safe to use in
+parallel. In exchange, the original map can be removed or renamed without any
+warning, and the reclass map is then no longer accessible.
+
 <p>Category values which are not explicitly reclassified to a new value
 by the user will be reclassified to NULL.
 
