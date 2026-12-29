@@ -105,6 +105,11 @@ import subprocess
 import grass.script as gs
 from grass.exceptions import CalledModuleError
 
+# Spline step used to fill holes, in cells
+STEP = 3
+# Splines in each direction of a subregion of r.resamp.bspline (150 for bilinear)
+SPLINES = 100
+
 tmp_rmaps = []
 tmp_vmaps = []
 usermask = None
@@ -123,6 +128,29 @@ def cleanup():
         gs.run_command(
             "g.remove", quiet=True, flags="fb", type="raster", name=tmp_rmaps
         )
+
+
+def get_coarse_step(input, distance, region):
+    """Get spline step, in cells, for a surface which spans the largest hole
+
+    r.resamp.bspline fits each of its subregions on its own. When a hole is as
+    wide as a subregion, some subregions have too few cells to fit, or none.
+    With the returned step, a subregion is twice as wide as the largest hole.
+
+    Returns None when all holes are smaller than a subregion.
+    """
+    tmp_rmaps.append(distance)
+    gs.run_command("r.grow.distance", input=input, distance=distance, quiet=True)
+    # The value is None when the input has only NULL cells.
+    max_distance = gs.raster_info(distance)["max"]
+    if not max_distance:
+        return None
+    hole_width = 2 * max_distance / min(region["nsres"], region["ewres"])
+    if hole_width < SPLINES * STEP:
+        return None
+    # No need for a subregion larger than what covers the whole region.
+    width = min(2 * hole_width, 2 * max(region["rows"], region["cols"]))
+    return width / SPLINES
 
 
 def main():
@@ -562,6 +590,39 @@ def main():
         gs.run_command("g.region", align=input)
 
         reg = gs.region()
+
+        # Large holes are filled in two steps. First, a smooth surface which spans
+        # the holes is fitted with a larger spline step. Then, the default step
+        # adds the detail by interpolating what is left of the input.
+        bspline_input = input
+        coarse = prefix + "coarse"
+        # Cells hidden by a raster mask are still used to fit the surface.
+        with gs.MaskManager():
+            coarse_step = get_coarse_step(input, prefix + "distance", reg)
+            if coarse_step:
+                gs.message(_("Fitting a surface which spans large holes..."))
+                tmp_rmaps.append(coarse)
+                # Bicubic splines can overshoot in the middle of a large hole.
+                gs.run_command(
+                    "r.resamp.bspline",
+                    input=input,
+                    output=coarse,
+                    method="bilinear",
+                    ew_step=coarse_step * reg["ewres"],
+                    ns_step=coarse_step * reg["nsres"],
+                    lambda_=lambda_,
+                    memory=memory,
+                    quiet=quiet,
+                )
+                bspline_input = prefix + "residuals"
+                tmp_rmaps.append(bspline_input)
+                gs.mapcalc(
+                    "$residuals = $input - $coarse",
+                    residuals=bspline_input,
+                    input=input,
+                    coarse=coarse,
+                )
+
         # launch r.resamp.bspline
         tmp_rmaps.append(prefix + "filled")
         # If there are no NULL cells, r.resamp.bslpine call
@@ -574,12 +635,12 @@ def main():
                 with gs.MaskManager():
                     p = gs.core.start_command(
                         "r.resamp.bspline",
-                        input=input,
+                        input=bspline_input,
                         mask=usermask,
                         output=prefix + "filled",
                         method=method,
-                        ew_step=3 * reg["ewres"],
-                        ns_step=3 * reg["nsres"],
+                        ew_step=STEP * reg["ewres"],
+                        ns_step=STEP * reg["nsres"],
                         lambda_=lambda_,
                         memory=memory,
                         flags="n",
@@ -608,11 +669,11 @@ def main():
             try:
                 p = gs.core.start_command(
                     "r.resamp.bspline",
-                    input=input,
+                    input=bspline_input,
                     output=prefix + "filled",
                     method=method,
-                    ew_step=3 * reg["ewres"],
-                    ns_step=3 * reg["nsres"],
+                    ew_step=STEP * reg["ewres"],
+                    ns_step=STEP * reg["nsres"],
                     lambda_=lambda_,
                     memory=memory,
                     flags="n",
@@ -637,6 +698,18 @@ def main():
                     _("Failure during bspline interpolation. Error message: %s")
                     % stderr
                 )
+
+        if coarse_step:
+            # Subregions without any data are NULL in the residuals.
+            detail = prefix + "detail"
+            gs.run_command("g.rename", raster=(prefix + "filled", detail), quiet=quiet)
+            tmp_rmaps.append(detail)
+            gs.mapcalc(
+                "$filled = $coarse + if(isnull($detail), 0, $detail)",
+                filled=prefix + "filled",
+                coarse=coarse,
+                detail=detail,
+            )
 
     # set region to original extents, align to input
     gs.run_command(

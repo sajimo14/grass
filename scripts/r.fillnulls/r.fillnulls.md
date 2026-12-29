@@ -42,6 +42,16 @@ map and saved into a new raster map. Otherwise, either the linear or
 cubic spline interpolation with Tykhonov regularization can be selected
 (based on *[r.resamp.bspline](r.resamp.bspline.md)*).
 
+The bilinear and bicubic methods interpolate the map in separate
+subregions. Holes which are 300 cells wide or more can contain whole
+subregions, so these holes are filled in two steps. First, a smooth
+surface which spans the largest hole is fitted with bilinear splines and
+a larger spline step. Then, the difference between the input and this
+surface is interpolated with the selected method and the default step of
+three cells, and added to it. The result follows the input closely at the
+edge of the hole, but in the middle of a large hole, it is only a rough
+estimate.
+
 ## WARNING
 
 Depending on the shape of the NULL data area(s) problems may occur due
